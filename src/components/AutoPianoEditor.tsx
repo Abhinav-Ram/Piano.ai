@@ -345,7 +345,8 @@ export default function AutoPianoEditor({
           volume: t.volume ?? 80
         })),
         tempo: Number(tempo) || 120,
-        pianoKeys
+        pianoKeys,
+        instrumentVolumes
       });
 
       const url = URL.createObjectURL(audioBlob);

@@ -26,6 +26,46 @@ export function levelToDb(level: number): number {
   return 20 * Math.log10(level / 80);
 }
 
+// Shared by live playback and the exported recording, so both sound the same
+const PIANO_SAMPLES = {
+  baseUrl: "https://tonejs.github.io/audio/salamander/",
+  release: 1,
+  urls: {
+    A0: "A0.mp3",
+    C1: "C1.mp3",
+    "D#1": "Ds1.mp3",
+    "F#1": "Fs1.mp3",
+    A1: "A1.mp3",
+    C2: "C2.mp3",
+    "D#2": "Ds2.mp3",
+    "F#2": "Fs2.mp3",
+    A2: "A2.mp3",
+    C3: "C3.mp3",
+    "D#3": "Ds3.mp3",
+    "F#3": "Fs3.mp3",
+    A3: "A3.mp3",
+    C4: "C4.mp3",
+    "D#4": "Ds4.mp3",
+    "F#4": "Fs4.mp3",
+    A4: "A4.mp3",
+    C5: "C5.mp3",
+    "D#5": "Ds5.mp3",
+    "F#5": "Fs5.mp3",
+    A5: "A5.mp3",
+    C6: "C6.mp3",
+    "D#6": "Ds6.mp3",
+    "F#6": "Fs6.mp3",
+    A6: "A6.mp3",
+    C7: "C7.mp3",
+    "D#7": "Ds7.mp3",
+    "F#7": "Fs7.mp3",
+    A7: "A7.mp3",
+    C8: "C8.mp3"
+  }
+};
+
+const REVERB_SETTINGS = { decay: 2.5, preDelay: 0.01, wet: 0.25 };
+
 export class PianoAudioEngine {
   private sampler: Tone.Sampler | null = null;
   private synth: Tone.PolySynth;
@@ -69,11 +109,7 @@ export class PianoAudioEngine {
   private drumInitialized = false;
 
   constructor() {
-    this.reverb = new Tone.Reverb({
-      decay: 2.5,
-      preDelay: 0.01,
-      wet: 0.25
-    }).toDestination();
+    this.reverb = new Tone.Reverb(REVERB_SETTINGS).toDestination();
 
     // Volume channels for discrete level adjustments
     this.pianoVolNode = new Tone.Volume(levelToDb(80)).connect(this.reverb);
@@ -176,42 +212,7 @@ export class PianoAudioEngine {
       await Tone.start();
       
       // Load piano samples
-      this.sampler = new Tone.Sampler({
-        urls: {
-          A0: "A0.mp3",
-          C1: "C1.mp3",
-          "D#1": "Ds1.mp3",
-          "F#1": "Fs1.mp3",
-          A1: "A1.mp3",
-          C2: "C2.mp3",
-          "D#2": "Ds2.mp3",
-          "F#2": "Fs2.mp3",
-          A2: "A2.mp3",
-          C3: "C3.mp3",
-          "D#3": "Ds3.mp3",
-          "F#3": "Fs3.mp3",
-          A3: "A3.mp3",
-          C4: "C4.mp3",
-          "D#4": "Ds4.mp3",
-          "F#4": "Fs4.mp3",
-          A4: "A4.mp3",
-          C5: "C5.mp3",
-          "D#5": "Ds5.mp3",
-          "F#5": "Fs5.mp3",
-          A5: "A5.mp3",
-          C6: "C6.mp3",
-          "D#6": "Ds6.mp3",
-          "F#6": "Fs6.mp3",
-          A6: "A6.mp3",
-          C7: "C7.mp3",
-          "D#7": "Ds7.mp3",
-          "F#7": "Fs7.mp3",
-          A7: "A7.mp3",
-          C8: "C8.mp3"
-        },
-        release: 1,
-        baseUrl: "https://tonejs.github.io/audio/salamander/",
-      }).connect(this.pianoVolNode);
+      this.sampler = new Tone.Sampler(PIANO_SAMPLES).connect(this.pianoVolNode);
 
       this.initDrums();
       this.initialized = true;
@@ -402,7 +403,7 @@ export class PianoAudioEngine {
     }
   }
 
-  private getReleaseTime(note: string): number {
+  getReleaseTime(note: string): number {
     const octaveMatch = note.match(/\d+/);
     const octave = octaveMatch ? parseInt(octaveMatch[0]) : 4;
     return Math.max(1.5, 12 - octave * 1.5);
@@ -528,6 +529,19 @@ export interface RenderTrack {
   volume?: number;
 }
 
+async function loadPianoSamples(): Promise<Record<string, AudioBuffer>> {
+  try {
+    return Object.fromEntries(await Promise.all(
+      Object.entries(PIANO_SAMPLES.urls).map(async ([note, file]) => {
+        const buffer = await Tone.ToneAudioBuffer.fromUrl(PIANO_SAMPLES.baseUrl + file);
+        return [note, buffer.get()!] as const;
+      })
+    ));
+  } catch {
+    throw new Error("Couldn't load the piano sounds. Check your internet connection and try again.");
+  }
+}
+
 // Helper for fast, offline audio generation
 export async function renderOfflineAudio(params: {
   tracks?: RenderTrack[];
@@ -639,7 +653,46 @@ export async function renderOfflineAudio(params: {
 
   const safeTempo = Math.max(30, Math.min(500, Number(tempo) || 120));
   const stepTime = (60 / safeTempo) / 2; // seconds per step (8th note)
-  const totalDuration = (maxSteps * stepTime) + 2.5;
+  const startTime = 0.05;
+  const endTime = startTime + maxSteps * stepTime;
+
+  // Piano notes, held and released exactly like live playback (see triggerAttack / triggerRelease):
+  // a plain note is released at the next step, a note with ' rings until the same note is released
+  // later or the piece ends.
+  const pianoEvents: { type: 'attack' | 'release'; note: string; time: number; velocity?: number }[] = [];
+  const ringing = new Set<string>();
+  const pianoTracks = parsedTracks.filter(t => t.instrument === 'piano');
+  const toNotes = (chars: string[]) => Array.from(new Set(chars))
+    .map(char => pianoKeys.find(k => k.shortcut === char))
+    .filter(Boolean)
+    .map(pk => `${pk.note}${pk.octave}`);
+
+  for (let idx = 0; idx <= maxSteps; idx++) {
+    const time = startTime + idx * stepTime;
+    pianoTracks.forEach(({ steps }) => {
+      const prev = steps[idx - 1];
+      if (!prev || prev.sustained) return;
+      toNotes(prev.notes).forEach(note => {
+        const ringOut = ringing.delete(note) ? audioEngine.getReleaseTime(note) : 0;
+        pianoEvents.push({ type: 'release', note, time: time + ringOut });
+      });
+    });
+    pianoTracks.forEach(({ steps, volume }) => {
+      const step = steps[idx];
+      if (!step) return;
+      const velocity = Math.max(0, Math.min(1, volume / 100));
+      toNotes(step.notes).forEach(note => {
+        if (step.sustained) ringing.add(note);
+        pianoEvents.push({ type: 'attack', note, time, velocity });
+      });
+    });
+  }
+
+  const pianoSamples = pianoTracks.length > 0 ? await loadPianoSamples() : null;
+
+  // Leave room for the last note to fade out (1s) and its reverb (2.5s)
+  const lastRelease = Math.max(endTime, ...pianoEvents.map(e => e.time));
+  const totalDuration = lastRelease + PIANO_SAMPLES.release + REVERB_SETTINGS.decay;
 
   const toneBuffer = await Tone.Offline(async () => {
     const pianoVolLevel = instrumentVolumes?.piano ?? 80;
@@ -647,15 +700,22 @@ export async function renderOfflineAudio(params: {
     const bassVolLevel = instrumentVolumes?.bass ?? 80;
     const violinVolLevel = instrumentVolumes?.violin ?? 80;
 
-    const pianoVolNode = new Tone.Volume(levelToDb(pianoVolLevel)).toDestination();
-    const bassVolNode = new Tone.Volume(levelToDb(bassVolLevel)).toDestination();
-    const violinVolNode = new Tone.Volume(levelToDb(violinVolLevel)).toDestination();
-    const drumVolNode = new Tone.Volume(levelToDb(drumVolLevel)).toDestination();
+    const reverb = new Tone.Reverb(REVERB_SETTINGS).toDestination();
+    await reverb.ready;
 
-    const synth = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: 'triangle' },
-      envelope: { attack: 0.02, decay: 0.1, sustain: 0.3, release: 1 }
-    }).connect(pianoVolNode);
+    const pianoVolNode = new Tone.Volume(levelToDb(pianoVolLevel)).connect(reverb);
+    const bassVolNode = new Tone.Volume(levelToDb(bassVolLevel)).connect(reverb);
+    const violinVolNode = new Tone.Volume(levelToDb(violinVolLevel)).connect(reverb);
+    const drumVolNode = new Tone.Volume(levelToDb(drumVolLevel)).connect(reverb);
+
+    if (pianoSamples) {
+      const sampler = new Tone.Sampler({ urls: pianoSamples, release: PIANO_SAMPLES.release }).connect(pianoVolNode);
+      pianoEvents.forEach(({ type, note, time, velocity }) => {
+        if (type === 'attack') sampler.triggerAttack(note, time, velocity);
+        else sampler.triggerRelease(note, time);
+      });
+      sampler.releaseAll(endTime);
+    }
 
     const bassFilter = new Tone.Filter({ frequency: 650, type: "lowpass", rolloff: -12 }).connect(bassVolNode);
     const bassSynth = new Tone.PolySynth(Tone.Synth, {
@@ -729,18 +789,11 @@ export async function renderOfflineAudio(params: {
       const trackVelocity = Math.max(0, Math.min(1, (track.volume ?? 80) / 100));
 
       track.steps.forEach((step, idx) => {
-        const baseTime = 0.05 + idx * stepTime;
+        const baseTime = startTime + idx * stepTime;
         const uniqueNotes = Array.from(new Set(step.notes));
 
-        if (track.instrument === 'piano') {
-          uniqueNotes.forEach(char => {
-            const pk = pianoKeys.find(k => k.shortcut === char);
-            if (pk) {
-              const duration = step.sustained ? stepTime * 2.5 : stepTime * 0.8;
-              safeTrigger(synth, `${pk.note}${pk.octave}`, duration, baseTime, trackVelocity);
-            }
-          });
-        } else if (track.instrument === 'violin') {
+        // (piano is already scheduled above)
+        if (track.instrument === 'violin') {
           // If this step is a continuation hold, skip triggering a new attack
           if (step.isAttack === false) {
             return;
