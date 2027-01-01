@@ -1,0 +1,5 @@
+{
+  "name": "Piano.ai",
+  "description": "A virtual polyphonic piano with Western and Carnatic notation support.",
+  "requestFramePermissions": []
+}
