@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Music, BookOpen, Volume2, Eye, EyeOff, Code, Drum, Power, Guitar, Sliders, X, Clock } from 'lucide-react';
+import { Music, BookOpen, Volume2, Eye, EyeOff, Code, Drum, Power, Guitar, Sliders, X, Clock, Github } from 'lucide-react';
 import { audioEngine, DRUM_KEYS } from '../services/audioEngine';
 import AutoPianoEditor from './AutoPianoEditor';
 import ManualBook from './ManualBook';
@@ -851,14 +851,26 @@ export default function Piano() {
           </div>
         </div>
         
-        <div className="flex items-center gap-3 px-4 py-2 bg-white rounded-2xl shadow-sm border border-black/5">
-          <div className={cn(
-            "w-2 h-2 rounded-full transition-all duration-500", 
-            isPowerOn ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse" : "bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]"
-          )} />
-          <span className="text-[9px] uppercase tracking-widest font-black text-[#1a1a1a]">
-            {isPowerOn ? "Power ON" : "Power OFF"}
-          </span>
+        <div className="flex items-center gap-4">
+          <a
+            href="https://github.com/Abhinav-Ram/Piano.ai"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="View code on GitHub"
+            aria-label="View code on GitHub"
+            className="text-[#1a1a1a]/40 hover:text-[#1a1a1a] transition-colors"
+          >
+            <Github size={20} />
+          </a>
+          <div className="flex items-center gap-3 px-4 py-2 bg-white rounded-2xl shadow-sm border border-black/5">
+            <div className={cn(
+              "w-2 h-2 rounded-full transition-all duration-500", 
+              isPowerOn ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse" : "bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]"
+            )} />
+            <span className="text-[9px] uppercase tracking-widest font-black text-[#1a1a1a]">
+              {isPowerOn ? "Power ON" : "Power OFF"}
+            </span>
+          </div>
         </div>
       </footer>
 
