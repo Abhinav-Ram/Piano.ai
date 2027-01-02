@@ -352,7 +352,7 @@ export default function ManualBook({ isOpen, onClose }: ManualBookProps) {
                               <h4 className="font-bold text-xs">Full Multi-Octave Grand Piano</h4>
                             </div>
                             <p className="text-[11px] text-[#553b24] font-sans leading-normal">
-                              49 tuned piano keys across 4 octaves (C3 to C7), supporting polyphonic mouse glissando and keyboard shortcuts.
+                              61 tuned piano keys across 5 octaves (C2 to C7), supporting polyphonic mouse glissando and keyboard shortcuts.
                             </p>
                           </div>
 
@@ -451,45 +451,45 @@ export default function ManualBook({ isOpen, onClose }: ManualBookProps) {
                         </div>
 
                         <p className="text-xs text-[#4d3622] font-serif leading-relaxed">
-                          Piano.ai maps the entire QWERTY computer keyboard across 4 musical octaves with zero latency.
+                          Piano.ai maps the QWERTY computer keyboard across 5 musical octaves with zero latency.
                         </p>
 
                         <div className="space-y-2.5">
-                          {/* Octave 3 & 4 */}
+                          {/* Octaves 2 to 4 */}
                           <div className="p-3 bg-white/90 rounded-xl border border-black/10 space-y-1.5 font-sans">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-[#1a1a1a]">Lower Register (Octaves 3 &amp; 4)</span>
-                              <span className="text-[10px] font-mono text-black/50">C3 to B4</span>
+                              <span className="text-xs font-bold text-[#1a1a1a]">Lower Register (Octaves 2 to 4)</span>
+                              <span className="text-[10px] font-mono text-black/50">C2 to B4</span>
                             </div>
                             <div className="grid grid-cols-2 gap-2 text-[11px]">
                               <div className="p-2 bg-amber-50/50 rounded-lg">
-                                <span className="font-bold text-[#5c3e24]">White Keys:</span> <code className="bg-white px-1 py-0.5 rounded border text-[#222]">tab q w e r t y u i o p [ ] \</code>
+                                <span className="font-bold text-[#5c3e24]">White Keys:</span> <code className="bg-white px-1 py-0.5 rounded border text-[#222]">1 2 3 4 5 6 7 8 9 0 q w e r t y u i o p a</code>
                               </div>
                               <div className="p-2 bg-amber-50/50 rounded-lg">
-                                <span className="font-bold text-[#5c3e24]">Black Keys:</span> <code className="bg-white px-1 py-0.5 rounded border text-[#222]">Q W E T Y U O P {`{`} {`}`} |</code>
+                                <span className="font-bold text-[#5c3e24]">Black Keys:</span> <code className="bg-white px-1 py-0.5 rounded border text-[#222]">! @ $ % ^ * ( Q W E T Y I O P</code>
                               </div>
                             </div>
                           </div>
 
-                          {/* Octave 5 & 6 */}
+                          {/* Octaves 5 to 7 */}
                           <div className="p-3 bg-white/90 rounded-xl border border-black/10 space-y-1.5 font-sans">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-[#1a1a1a]">Upper Register (Octaves 5 &amp; 6/7)</span>
+                              <span className="text-xs font-bold text-[#1a1a1a]">Upper Register (Octaves 5 to 7)</span>
                               <span className="text-[10px] font-mono text-black/50">C5 to C7</span>
                             </div>
                             <div className="grid grid-cols-2 gap-2 text-[11px]">
                               <div className="p-2 bg-amber-50/50 rounded-lg">
-                                <span className="font-bold text-[#5c3e24]">White Keys:</span> <code className="bg-white px-1 py-0.5 rounded border text-[#222]">a s d f g h j k l ; ' z x c v b n m</code>
+                                <span className="font-bold text-[#5c3e24]">White Keys:</span> <code className="bg-white px-1 py-0.5 rounded border text-[#222]">s d f g h j k l z x c v b n m</code>
                               </div>
                               <div className="p-2 bg-amber-50/50 rounded-lg">
-                                <span className="font-bold text-[#5c3e24]">Black Keys:</span> <code className="bg-white px-1 py-0.5 rounded border text-[#222]">A S D G H J L : " Z X C V B N</code>
+                                <span className="font-bold text-[#5c3e24]">Black Keys:</span> <code className="bg-white px-1 py-0.5 rounded border text-[#222]">S D G H J L Z C V B</code>
                               </div>
                             </div>
                           </div>
 
                           <div className="p-2.5 bg-indigo-50/80 border border-indigo-200 rounded-xl text-xs font-sans text-indigo-950 flex items-center gap-2">
                             <Key size={15} className="text-indigo-600 flex-shrink-0" />
-                            <span><strong>Pro-Tip:</strong> Uppercase letters trigger the corresponding sharp/flat black key immediately above the letter!</span>
+                            <span><strong>Pro-Tip:</strong> Hold Shift to play the black key just to the right of a white key. Keys like <code>r</code>, <code>u</code> and <code>a</code> don't have one!</span>
                           </div>
                         </div>
                       </div>
@@ -513,7 +513,7 @@ export default function ManualBook({ isOpen, onClose }: ManualBookProps) {
                             <span className="text-xs font-bold uppercase tracking-wider">Concert Violin Performance</span>
                           </div>
                           <p className="text-[11px] text-[#4d3622] leading-relaxed">
-                            Full polyphonic bowing across 4 octaves (C2 to C7). Synthesizes wooden body formant resonances with a 5.2 Hz lyrical vibrato. Press and hold any key to sustain the singing bow stroke naturally.
+                            Full polyphonic bowing across 5 octaves (C2 to C7). Synthesizes wooden body formant resonances with a 5.2 Hz lyrical vibrato. Press and hold any key to sustain the singing bow stroke naturally.
                           </p>
                         </div>
 

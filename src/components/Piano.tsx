@@ -91,6 +91,9 @@ const PIANO_KEYS: PianoKey[] = [
   { note: 'C', octave: 7, isBlack: false, shortcut: 'm' },
 ];
 
+// Only the left button plays. Ctrl+click is a right-click on a Mac.
+const isLeftClick = (e: React.MouseEvent) => e.button === 0 && !e.ctrlKey;
+
 const DRUM_SHORTCUTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 export default function Piano() {
@@ -109,6 +112,7 @@ export default function Piano() {
   const [isSustainPedalDown, setIsSustainPedalDown] = useState(false);
   const [isMouseDown, setIsMouseDown] = useState(false);
   const activeKeyMapRef = useRef<Map<string, PianoKey>>(new Map());
+  const mouseKeyRef = useRef<PianoKey | null>(null); // The key the mouse is holding down
 
   const handleInstrumentChange = (inst: 'piano' | 'drums' | 'bass' | 'violin') => {
     if (inst === activeInstrument) return;
@@ -132,7 +136,9 @@ export default function Piano() {
   };
 
   useEffect(() => {
-    const handleGlobalMouseUp = () => setIsMouseDown(false);
+    const handleGlobalMouseUp = (e: MouseEvent) => {
+      if (e.button === 0) setIsMouseDown(false);
+    };
     window.addEventListener('mouseup', handleGlobalMouseUp);
     return () => window.removeEventListener('mouseup', handleGlobalMouseUp);
   }, []);
@@ -196,6 +202,7 @@ export default function Piano() {
 
   const handlePointerDown = (key: PianoKey) => {
     setIsMouseDown(true);
+    mouseKeyRef.current = key;
     if (activeInstrument === 'drums') {
       const fullNote = `${key.note}${key.octave}`;
       setActiveNotes(prev => new Set(prev).add(fullNote));
@@ -209,6 +216,7 @@ export default function Piano() {
 
   const handlePointerUp = (key: PianoKey) => {
     setIsMouseDown(false);
+    mouseKeyRef.current = null;
     if (activeInstrument === 'drums') {
       const fullNote = `${key.note}${key.octave}`;
       setActiveNotes(prev => {
@@ -223,6 +231,7 @@ export default function Piano() {
 
   const handlePointerEnter = (key: PianoKey) => {
     if (isMouseDown) {
+      mouseKeyRef.current = key;
       if (activeInstrument === 'drums') {
         const fullNote = `${key.note}${key.octave}`;
         setActiveNotes(prev => new Set(prev).add(fullNote));
@@ -236,6 +245,7 @@ export default function Piano() {
   };
 
   const handlePointerLeave = (key: PianoKey) => {
+    mouseKeyRef.current = null;
     if (activeInstrument === 'drums') {
       const fullNote = `${key.note}${key.octave}`;
       setActiveNotes(prev => {
@@ -341,9 +351,23 @@ export default function Piano() {
       }
     };
 
+    // Switching to another app or tab loses the release, so let go of everything being held.
+    // Autopiano's own notes aren't held by the player, so they keep playing.
+    const handleBlur = () => {
+      const heldKeys = new Set<PianoKey>(activeKeyMapRef.current.values());
+      if (mouseKeyRef.current) heldKeys.add(mouseKeyRef.current);
+      heldKeys.forEach(key => handlePointerLeave(key));
+      activeKeyMapRef.current.clear();
+      setIsMouseDown(false);
+      setIsSustainPedalDown(false);
+      if (isPowerOn) audioEngine.setSustain(false);
+    };
+
+    window.addEventListener('blur', handleBlur);
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     return () => {
+      window.removeEventListener('blur', handleBlur);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
@@ -713,8 +737,9 @@ export default function Piano() {
                     <button
                       key={drum.id}
                       id={`drum-pad-${drum.shortcut}`}
-                      onMouseDown={() => triggerDrumFromKey(drum.shortcut)}
-                      onMouseUp={() => releaseDrumFromKey(drum.shortcut)}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onMouseDown={(e) => { if (isLeftClick(e)) triggerDrumFromKey(drum.shortcut); }}
+                      onMouseUp={(e) => { if (e.button === 0) releaseDrumFromKey(drum.shortcut); }}
                       onTouchStart={(e) => { e.preventDefault(); triggerDrumFromKey(drum.shortcut); }}
                       onTouchEnd={(e) => { e.preventDefault(); releaseDrumFromKey(drum.shortcut); }}
                       className={cn(
@@ -740,7 +765,7 @@ export default function Piano() {
 
         {/* Piano Keyboard Container (Always visible in both Piano and Drum modes) */}
         <div className="w-full max-w-[1200px] h-[420px] flex items-center justify-center relative py-1">
-          <div className="relative flex h-full w-full bg-[#0a0a0a] px-6 pb-6 rounded-[3.5rem] shadow-[0_80px_160px_-30px_rgba(0,0,0,0.7)] border-t-[24px] border-[#111111]">
+          <div onContextMenu={(e) => e.preventDefault()} className="relative flex h-full w-full bg-[#0a0a0a] px-6 pb-6 rounded-[3.5rem] shadow-[0_80px_160px_-30px_rgba(0,0,0,0.7)] border-t-[24px] border-[#111111]">
             {PIANO_KEYS.filter(k => !k.isBlack).map((key) => {
               const fullNote = `${key.note}${key.octave}`;
               const isActive = activeNotes.has(fullNote);
@@ -748,8 +773,8 @@ export default function Piano() {
               return (
                 <div key={fullNote} className="relative flex-1 flex">
                   <button
-                    onMouseDown={() => handlePointerDown(key)}
-                    onMouseUp={() => handlePointerUp(key)}
+                    onMouseDown={(e) => { if (isLeftClick(e)) handlePointerDown(key); }}
+                    onMouseUp={(e) => { if (e.button === 0) handlePointerUp(key); }}
                     onMouseEnter={() => handlePointerEnter(key)}
                     onMouseLeave={() => handlePointerLeave(key)}
                     onTouchStart={(e) => { e.preventDefault(); handlePointerDown(key); }}
@@ -877,8 +902,8 @@ function BlackKey({
 }) {
   return (
     <button
-      onMouseDown={(e) => { e.stopPropagation(); handlePointerDown(pianoKey); }}
-      onMouseUp={(e) => { e.stopPropagation(); handlePointerUp(pianoKey); }}
+      onMouseDown={(e) => { e.stopPropagation(); if (isLeftClick(e)) handlePointerDown(pianoKey); }}
+      onMouseUp={(e) => { e.stopPropagation(); if (e.button === 0) handlePointerUp(pianoKey); }}
       onMouseEnter={() => handlePointerEnter(pianoKey)}
       onMouseLeave={(e) => { e.stopPropagation(); handlePointerLeave(pianoKey); }}
       onTouchStart={(e) => { e.preventDefault(); e.stopPropagation(); handlePointerDown(pianoKey); }}
